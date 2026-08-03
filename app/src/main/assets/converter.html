@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>简繁转换 + 拼音标注</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI','Microsoft YaHei',sans-serif;background:#f0ebe3;color:#333;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:10px}
+.container{max-width:800px;width:100%}
+h1{text-align:center;font-size:22px;margin:12px 0;color:#5D4037;display:flex;align-items:center;justify-content:center;gap:10px}
+h1 span.cn{font-size:14px;color:#8D6E63}
+.card{background:#fff;border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,.08);padding:16px;margin-bottom:12px}
+textarea{width:100%;min-height:120px;border:2px solid #ddd;border-radius:8px;padding:12px;font-size:16px;font-family:'Microsoft YaHei',sans-serif;resize:vertical;outline:none;transition:border-color .2s;line-height:1.6}
+textarea:focus{border-color:#8D6E63}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;align-items:center}
+.btn{padding:8px 18px;border:none;border-radius:8px;font-size:14px;cursor:pointer;font-weight:bold;transition:all .15s;font-family:inherit}
+.btn:active{transform:scale(.95)}
+.btn-primary{background:#8D6E63;color:#fff}
+.btn-primary:hover{background:#6D4C41}
+.btn-secondary{background:#e0d5cc;color:#5D4037}
+.btn-secondary:hover{background:#d4c5b9}
+.btn-small{padding:5px 12px;font-size:12px}
+.auto-btn{background:#A5D6A7;color:#1B5E20}
+.auto-btn:hover{background:#81C784}
+.mode-badge{font-size:13px;padding:4px 12px;border-radius:20px;margin-left:8px}
+.badge-s2t{background:#E3F2FD;color:#1565C0}
+.badge-t2s{background:#FFF3E0;color:#E65100}
+.badge-mixed{background:#F3E5F5;color:#7B1FA2}
+.output-area{min-height:80px;padding:12px;background:#fafaf5;border-radius:8px;border:1px solid #e8e0d8;font-size:16px;line-height:1.8;word-break:break-all;white-space:pre-wrap}
+.pinyin-line{padding:8px 12px;background:#f5f0eb;border-radius:8px;font-size:14px;color:#666;line-height:1.8;margin-top:6px;min-height:28px;word-break:break-all}
+.stats{display:flex;gap:16px;font-size:12px;color:#999;margin-top:6px;flex-wrap:wrap}
+.stats span{cursor:default}
+.copy-btn{float:right}
+.direction-select{display:flex;gap:6px;align-items:center}
+.direction-select label{cursor:pointer;padding:5px 12px;border-radius:6px;background:#f0ebe3;font-size:13px;transition:all .15s}
+.direction-select label.active{background:#8D6E63;color:#fff}
+.direction-select input[type=radio]{display:none}
+.info-text{font-size:12px;color:#999;text-align:center;margin-top:10px;padding:6px}
+@media(max-width:480px){
+  body{padding:6px}
+  .card{padding:12px}
+  textarea{min-height:90px;font-size:15px}
+  .btn{padding:6px 14px;font-size:13px}
+}
+
+@media(prefers-color-scheme:dark){
+  body{background:#1a1a1a;color:#ddd}
+  .card{background:#2a2a2a;box-shadow:0 2px 12px rgba(0,0,0,.3)}
+  textarea{background:#333;border-color:#555;color:#ddd}
+  textarea:focus{border-color:#8D6E63}
+  .btn-primary{background:#5D4037}
+  .btn-primary:hover{background:#4E342E}
+  .btn-secondary{background:#444;color:#ccc}
+  .btn-secondary:hover{background:#555}
+  .auto-btn{background:#2E7D32;color:#A5D6A7}
+  .auto-btn:hover{background:#388E3C}
+  .output-area{background:#333;border-color:#555;color:#ddd}
+  .pinyin-line{background:#2a2a2a;color:#aaa}
+  .stats{color:#777}
+  .direction-select label{background:#444;color:#ccc}
+  .direction-select label.active{background:#5D4037;color:#fff}
+  .info-text{color:#666}
+  .badge-s2t{background:#1A237E;color:#90CAF9}
+  .badge-t2s{background:#E65100;color:#FFF3E0}
+  h1{color:#BCAAA4}
+  h1 span.cn{color:#8D6E63}
+}
+
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>🔄 简繁转换 <span class="cn">简体⇄繁體</span></h1>
+
+  <div class="card">
+    <textarea id="inputText" placeholder="输入简体或繁体中文...&#10;自动识别方向，支持句子、段落、标点"></textarea>
+    <div class="toolbar">
+      <div class="direction-select" id="dirSelect">
+        <label class="active" data-dir="auto"><input type="radio" name="dir" value="auto" checked>🔄 自动</label>
+        <label data-dir="s2t"><input type="radio" name="dir" value="s2t">简→繁</label>
+        <label data-dir="t2s"><input type="radio" name="dir" value="t2s">繁→简</label>
+      </div>
+      <button class="btn btn-primary" id="btnConvert">转换</button>
+      <button class="btn btn-secondary btn-small" id="btnSwap">⇄ 互换</button>
+      <label style="font-size:13px;color:#666;display:flex;align-items:center;gap:4px;margin-left:auto">
+        <input type="checkbox" id="chkPinyin" checked> 显示拼音
+      </label>
+    </div>
+  </div>
+
+  <div class="card">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+      <span style="font-weight:bold;font-size:14px;color:#5D4037">📄 输出</span>
+      <span id="modeBadge" class="mode-badge badge-s2t">自动</span>
+      <button class="btn btn-secondary btn-small copy-btn" id="btnCopy">📋 复制</button>
+    </div>
+    <div id="outputText" class="output-area">等待输入...</div>
+    <div id="pinyinDisplay" class="pinyin-line"></div>
+    <div class="stats">
+      <span id="charCount">字符: 0</span>
+      <span id="convertedCount">转换: 0</span>
+      <span id="pinyinCount">拼音: 0</span>
+      <span id="versionDisplay" style="margin-left:auto;color:#bbb;font-size:11px">v1.0</span>
+    </div>
+  </div>
+
+  <div class="info-text">💡 离线运行 · 内置 <span id="dataCount">5000+</span> 简繁映射 · 常用字拼音标注 · v1.0</div>
+</div>
+
+<script src="data.js"></script>
+<script>
+(function() {
+  'use strict';
+
+  // ============================================================
+  //  DATA: Simplified ↔ Traditional mappings + Pinyin
+  // ============================================================
+  // Format: ["简化字","傳統字","pinyin"]
+  const DATA = CONVERTER_DATA;
+
+
+  // Build lookup tables
+  const s2t = {};  // simplified → traditional
+  const t2s = {};  // traditional → simplified
+  const pinyin = {}; // character → pinyin
+
+  for (const [simp, trad, py] of DATA) {
+    s2t[simp] = trad;
+    t2s[trad] = simp;
+    pinyin[simp] = py;
+    pinyin[trad] = py;
+  }
+
+
+  // ============================================================
+  //  POLYPHONE WORD HANDLING (多音字词组优先匹配)
+  // ============================================================
+  // Common multi-character words where the character has different pinyin
+  // than the single-character default. Format: [word, correct_pinyin_for_each_char]
+  const POLYPHONE_WORDS = [
+    ["银行","yin","hang"],["行情","hang","qing"],["行业","hang","ye"],["行列","hang","lie"],
+    ["内行","nei","hang"],["外行","wai","hang"],["同行","tong","hang"],["行家","hang","jia"],
+    ["乐曲","yue","qu"],["音乐","yin","yue"],["声乐","sheng","yue"],["乐器","yue","qi"],
+    ["乐理","yue","li"],["乐队","yue","dui"],["乐团","yue","tuan"],["乐谱","yue","pu"],
+    ["快乐","kuai","le"],["乐趣","le","qu"],["乐园","le","yuan"],
+    ["长大","zhang","da"],["成长","cheng","zhang"],["生长","sheng","zhang"],
+    ["长辈","zhang","bei"],["校长","xiao","zhang"],["队长","dui","zhang"],
+    ["重要","zhong","yao"],["重量","zhong","liang"],["重大","zhong","da"],
+    ["重复","chong","fu"],["重新","chong","xin"],["重阳","chong","yang"],
+    ["觉得","jue","de"],["感觉","gan","jue"],["自觉","zi","jue"],
+    ["睡觉","shui","jiao"],["午觉","wu","jiao"],
+    ["得到","de","dao"],["得意","de","yi"],
+    ["目的","mu","di"],["的确","di","que"],
+    ["数学","shu","xue"],["数字","shu","zi"],["数据","shu","ju"],
+    ["数数","shu","shu"],
+    ["便宜","pian","yi"],
+    ["多少","duo","shao"],["少数","shao","shu"],["少年","shao","nian"],
+    ["首都","shou","du"],["都市","du","shi"],["都是","dou","shi"],
+    ["朝阳","zhao","yang"],["朝夕","zhao","xi"],["朝气","zhao","qi"],
+    ["朝代","chao","dai"],
+    ["出差","chu","chai"],["差别","cha","bie"],["差异","cha","yi"],
+    ["差不多","cha","bu","duo"],["差劲","cha","jin"],
+    ["还是","hai","shi"],["还有","hai","you"],["还给","huan","gei"],
+    ["发现","fa","xian"],["发展","fa","zhan"],["头发","tou","fa"],
+    ["土地","tu","di"],["大地","da","di"],
+    ["了结","liao","jie"],["了解","liao","jie"],["走了","zou","le"],
+    ["看着","kan","zhe"],["走着","zou","zhe"],
+    ["着想","zhuo","xiang"],["着手","zhuo","shou"],
+    ["应当","ying","dang"],["应该","ying","gai"],["答应","da","ying"],
+    ["干净","gan","jing"],["干部","gan","bu"],
+    ["强大","qiang","da"],["勉强","mian","qiang"],
+    ["仿佛","fang","fu"],
+    ["华山","hua","shan"],["华丽","hua","li"],
+    ["厦门","xia","men"],["大厦","da","sha"],
+    ["朝鲜","chao","xian"],["鲜红","xian","hong"],
+    ["没有","mei","you"],["沉没","chen","mo"],
+    ["模范","mo","fan"],["模样","mu","yang"],
+    ["可恶","ke","wu"],
+    ["呕吐","ou","tu"],["吐气","tu","qi"],
+    ["传说","chuan","shuo"],["传记","zhuan","ji"],
+    ["折断","zhe","duan"],
+    ["投降","tou","xiang"],["下降","xia","jiang"],
+    ["牲畜","sheng","chu"],["畜牧","xu","mu"],
+    ["核对","he","dui"],
+    ["湖泊","hu","po"],["停泊","ting","bo"],["漂泊","piao","bo"],
+    ["鲜血","xian","xue"],["血液","xue","ye"],["流血","liu","xue"],
+    ["血管","xue","guan"],
+  ];
+
+  // Build polyphone lookup: word -> pinyin array
+  const polyphoneMap = {};
+  for (const [word, ...pinyins] of POLYPHONE_WORDS) {
+    polyphoneMap[word] = pinyins;
+  }
+
+  // Sort polyphone words by length descending (longest match first)
+  const polyphoneKeys = Object.keys(polyphoneMap).sort((a, b) => b.length - a.length);
+  // ============================================================
+  //  CORE LOGIC
+  // ============================================================
+
+  // Detect direction: returns 's2t' if text is mostly simplified, 't2s' if mostly traditional
+  function detectDirection(text) {
+    let sCount = 0, tCount = 0;
+    for (const ch of text) {
+      if (s2t[ch] && s2t[ch] !== ch) sCount++; // this char has a trad mapping → it's simplified
+      if (t2s[ch] && t2s[ch] !== ch) tCount++; // this char has a simp mapping → it's traditional
+    }
+    // Also check specifically for chars that exist in t2s but not s2t
+    // (chars that are traditional but not simplified)
+    let tOnly = 0, sOnly = 0;
+    for (const ch of text) {
+      if (s2t[ch] && !t2s[ch]) sOnly++;
+      if (t2s[ch] && !s2t[ch]) tOnly++;
+    }
+
+    if (sCount > tCount * 1.5) return 's2t';
+    if (tCount > sCount * 1.5) return 't2s';
+    // Try the exclusive check
+    if (sOnly > tOnly) return 's2t';
+    if (tOnly > sOnly) return 't2s';
+    // Equal or no data - check common traditional characters
+    const commonT = ['為','從','說','會','個','過','時','國','來','門','問','關','開','見'];
+    const commonS = ['为','从','说','会','个','过','时','国','来','门','问','关','开','见'];
+    for (const ch of text) {
+      if (commonT.includes(ch)) return 't2s';
+      if (commonS.includes(ch)) return 's2t';
+    }
+    return 's2t'; // default to s2t
+  }
+
+  function convert(text, direction) {
+    const map = direction === 's2t' ? s2t : t2s;
+    let result = '', converted = 0;
+    for (const ch of text) {
+      if (map[ch] && map[ch] !== ch) {
+        result += map[ch];
+        converted++;
+      } else {
+        result += ch;
+      }
+    }
+    return { text: result, converted };
+  }
+
+  function annotatePinyin(text) {
+    let result = '';
+    let i = 0;
+    while (i < text.length) {
+      // Try to match polyphone words first (longest match first)
+      let matched = false;
+      for (const word of polyphoneKeys) {
+        if (i + word.length <= text.length && text.substring(i, i + word.length) === word) {
+          const pinyins = polyphoneMap[word];
+          for (let j = 0; j < word.length; j++) {
+            result += word[j] + '[' + pinyins[j] + ']';
+          }
+          i += word.length;
+          matched = true;
+          break;
+        }
+      }
+      if (matched) continue;
+      // Single character pinyin
+      if (pinyin[text[i]]) {
+        result += text[i] + '[' + pinyin[text[i]] + ']';
+      } else {
+        result += text[i];
+      }
+      i++;
+    }
+    return result;
+  }
+
+  // ============================================================
+  //  UI LOGIC
+  // ============================================================
+
+  const inputEl = document.getElementById('inputText');
+  const outputEl = document.getElementById('outputText');
+  const pinyinEl = document.getElementById('pinyinDisplay');
+  const modeBadge = document.getElementById('modeBadge');
+  const charCount = document.getElementById('charCount');
+  const convertedCount = document.getElementById('convertedCount');
+  const pinyinCount = document.getElementById('pinyinCount');
+  const chkPinyin = document.getElementById('chkPinyin');
+  const btnCopy = document.getElementById('btnCopy');
+  const btnSwap = document.getElementById('btnSwap');
+
+  let currentDirection = 'auto';
+  let lastResult = { text: '', converted: 0 };
+
+  function getDirection() {
+    const selected = document.querySelector('#dirSelect label.active');
+    if (selected) {
+      const dir = selected.dataset.dir;
+      if (dir !== 'auto') return dir;
+    }
+    return 'auto';
+  }
+
+  function doConvert() {
+    const text = inputEl.value;
+    if (!text.trim()) {
+      outputEl.textContent = '等待输入...';
+      pinyinEl.textContent = '';
+      charCount.textContent = '字符: 0';
+      convertedCount.textContent = '转换: 0';
+      pinyinCount.textContent = '拼音: 0';
+      modeBadge.textContent = '自动';
+      return;
+    }
+
+    let dir = getDirection();
+    if (dir === 'auto') {
+      dir = detectDirection(text);
+    }
+
+    lastResult = convert(text, dir);
+    outputEl.textContent = lastResult.text;
+
+    // Update badge
+    if (dir === 's2t') {
+      modeBadge.textContent = '简体 → 繁体';
+      modeBadge.className = 'mode-badge badge-s2t';
+    } else {
+      modeBadge.textContent = '繁体 → 简体';
+      modeBadge.className = 'mode-badge badge-t2s';
+    }
+
+    // Pinyin
+    if (chkPinyin.checked) {
+      const py = annotatePinyin(lastResult.text);
+      pinyinEl.textContent = py;
+      // Count pinyin entries
+      const match = py.match(/\[.*?\]/g);
+      pinyinCount.textContent = '拼音: ' + (match ? match.length : 0);
+    } else {
+      pinyinEl.textContent = '';
+      pinyinCount.textContent = '拼音: 0';
+    }
+
+    charCount.textContent = '字符: ' + text.length;
+    convertedCount.textContent = '转换: ' + lastResult.converted;
+  }
+
+  // Direction select
+  document.querySelectorAll('#dirSelect label').forEach(label => {
+    label.addEventListener('click', function() {
+      document.querySelectorAll('#dirSelect label').forEach(l => l.classList.remove('active'));
+      this.classList.add('active');
+      doConvert();
+    });
+  });
+
+  // Convert button
+  document.getElementById('btnConvert').addEventListener('click', doConvert);
+
+  // Auto convert on input (debounced)
+  let debounceTimer;
+  inputEl.addEventListener('input', () => {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(doConvert, 200);
+  });
+
+  // Swap direction
+  btnSwap.addEventListener('click', () => {
+    const text = inputEl.value;
+    if (!text.trim()) return;
+    const dir = getDirection() === 'auto' ? detectDirection(text) : getDirection();
+    // Swap: set output as new input
+    const converted = convert(text, dir);
+    inputEl.value = converted.text;
+    // Also swap the direction label
+    const newDir = dir === 's2t' ? 't2s' : 's2t';
+    document.querySelectorAll('#dirSelect label').forEach(l => {
+      l.classList.toggle('active', l.dataset.dir === newDir);
+    });
+    doConvert();
+  });
+
+  // Copy
+  btnCopy.addEventListener('click', () => {
+    const text = chkPinyin.checked
+      ? outputEl.textContent + '\n\n拼音:\n' + pinyinEl.textContent
+      : outputEl.textContent;
+    if (!text.trim() || text === '等待输入...') return;
+    navigator.clipboard.writeText(outputEl.textContent).then(() => {
+      btnCopy.textContent = '✅ 已复制';
+      setTimeout(() => { btnCopy.textContent = '📋 复制'; }, 2000);
+    }).catch(() => {
+      // Fallback
+      const ta = document.createElement('textarea');
+      ta.value = outputEl.textContent;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      btnCopy.textContent = '✅ 已复制';
+      setTimeout(() => { btnCopy.textContent = '📋 复制'; }, 2000);
+    });
+  });
+
+  // Pinyin toggle
+  chkPinyin.addEventListener('change', doConvert);
+
+  // Keyboard shortcut: Ctrl+Enter to convert
+  inputEl.addEventListener('keydown', (e) => {
+    if (e.ctrlKey && e.key === 'Enter') { doConvert(); e.preventDefault(); }
+  });
+
+    document.getElementById('dataCount').textContent = DATA.length + '条';
+  console.log('简繁转换工具已加载，共 ' + DATA.length + ' 条映射数据');
+})();
+</script>
+</body>
+</html>
